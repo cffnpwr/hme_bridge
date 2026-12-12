@@ -322,11 +322,23 @@ pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 return Response::error("Required cookies not found in stored credential", 500);
             }
 
-            let payload: CreateAliasRequest = match req.json().await {
-                Ok(p) => p,
+            let body = match req.text().await {
+                Ok(b) => b,
                 Err(e) => {
-                    log::warn!("[request] failed to parse request body: {}", e);
+                    log::warn!("[request] failed to read request body: {}", e);
                     return Response::error("Bad request", 400);
+                }
+            };
+            // Some clients send no body, which is a request without a note
+            let payload = if body.is_empty() {
+                CreateAliasRequest { note: None }
+            } else {
+                match serde_json::from_str::<CreateAliasRequest>(&body) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        log::warn!("[request] failed to parse request body: {}", e);
+                        return Response::error("Bad request", 400);
+                    }
                 }
             };
 
